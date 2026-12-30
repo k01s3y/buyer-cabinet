@@ -167,6 +167,7 @@ dialog .note { margin-top: 16px }
 .bill-head { gap: 8px; flex-wrap: wrap }
 .bill h2 { font-size: 1rem; letter-spacing: -.018em; font-weight: 560 }
 .payment { border-radius: 4px; background: #fff3d9; padding: 5px 8px; color: #8c4a06; gap: 5px; font-size: .8125rem; font-weight: 510 }
+.payment.paid { background: #e3f6eb; color: #11623d }
 .bill-total { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 20px }
 .bill-total strong { font-weight: 650; letter-spacing: -.04em; font-size: clamp(2.1rem, 2.65vw, 2.4rem); line-height: 1.12 }
 .bill-total span { color: var(--muted); font-size: .89rem }
@@ -483,4 +484,35 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .receipt .quantity .mobile-label { display: block }
   .omitted { grid-column: 1 / -1; grid-row: 4; text-align: left }
   .number .mobile-label { text-align: left }
+}
+
+/* На невысоком экране рядом со статусом нужны сумма и кнопка скачивания. */
+@media (max-height: 480px) and (max-width: 960px) {
+  @container page (min-width: 35rem) {
+    .header-inner { min-height: 48px; padding-block: 4px }
+    .org { display: inline; color: var(--ink) }
+    .payer .lucide { color: var(--muted) }
+    .mobile-payer, .diagram, .progress::before { display: none }
+    .page-title { align-items: center; margin: 8px 0 10px }
+    h1 { font-size: 1.4rem }
+    .summary { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 12px }
+    .progress, .bill { padding: clamp(12px, 2.2vw, 18px) }
+    .steps { width: 100%; margin: 0 0 12px; font-size: .75rem }
+    .steps li { gap: 4px; white-space: nowrap }
+    .steps li + li::before { margin: 0 2px; min-width: 4px; width: 6px }
+    .progress h2 { font-size: 1.2rem; max-width: 100% }
+    .progress p { max-width: 100%; margin: 6px 0; font-size: .875rem; line-height: 1.4 }
+    .bill:not(.upcoming) { display: flex; align-items: stretch; gap: 0 }
+    .bill-head { justify-content: space-between; gap: 4px 8px }
+    .bill-total { margin: 8px 0 12px; column-gap: 8px }
+    .bill-total strong { font-size: 1.65rem }
+    .bill-total span { font-size: .8125rem }
+    .bill .note, .bill .footnote, .bill .error { margin-top: 8px }
+    .bill .primary { padding-inline: 8px; gap: 6px; font-size: .89rem }
+    .file-format { padding-left: 6px; margin-left: 0; font-size: .75rem }
+  }
+  @container page (min-width: 35rem) and (max-width: 39rem) {
+    .steps { font-size: .71rem }
+    .steps li { gap: 3px }
+  }
 }

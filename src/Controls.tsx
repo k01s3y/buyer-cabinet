@@ -70,7 +70,7 @@ export function DemoPicker({ value, onChange }: { value: Example; onChange: (val
             {(Object.keys(examples) as Example[]).map(key =>
               <button key={key} aria-pressed={key === value} onClick={() => {
                 panel.current?.close()
-                onChange(key)
+                if (key !== value) onChange(key)
               }}>
                 <span>{examples[key].label}<small>{descriptions[key]}</small></span>
                 {key === value && <Check size={18} />}

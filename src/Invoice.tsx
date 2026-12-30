@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleAlert, Clock3, Download, FileClock, Info, LoaderCircle, RotateCw } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock3, Download, FileClock, Info, LoaderCircle, RotateCw } from 'lucide-react'
 import { money, order, paymentLabel, positions, type Snapshot } from './order.ts'
 
 declare const __INVOICE_META__: { bytes: number; sha256: string }
@@ -7,6 +7,10 @@ declare const __INVOICE_META__: { bytes: number; sha256: string }
 const sizeKB = Math.ceil(__INVOICE_META__.bytes / 1024)
 
 class InvalidInvoice extends Error {}
+
+// У заявки один неизменяемый PDF. Сохраняем одну ссылку до выгрузки страницы,
+// чтобы браузер мог закончить скачивание после долгого подтверждения.
+let invoiceUrl: string | undefined
 
 async function savePdf(signal: AbortSignal) {
   const { filename, number } = order.invoice
@@ -19,12 +23,12 @@ async function savePdf(signal: AbortSignal) {
   if (signal.aborted) return
   if (checksum !== __INVOICE_META__.sha256) throw new InvalidInvoice()
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
+  invoiceUrl ??= URL.createObjectURL(file)
+  link.href = invoiceUrl
   link.download = 'Счёт-' + number + '.pdf'
   document.body.append(link)
   link.click()
   link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
 function DownloadButton() {
@@ -90,11 +94,15 @@ export function Invoice({ data }: { data: Snapshot }) {
       {n > 0 && <p className="estimate">За {n} {positions(n)} <strong>{money(data.total)}</strong></p>}
     </section>
   }
+  const paid = data.payment === 'paid'
   return (
     <section className="bill" aria-labelledby="invoice-heading">
       <div className="bill-head">
         <h2 id="invoice-heading">Счёт № {order.invoice.number}</h2>
-        <span className="payment"><Clock3 size={15} />{paymentLabel(data.payment)}</span>
+        <span className={paid ? 'payment paid' : 'payment'}>
+          {paid ? <CircleCheck size={15} /> : <Clock3 size={15} />}
+          {paymentLabel(data.payment)}
+        </span>
       </div>
       <div className="bill-total">
         <strong>{money(data.total)}</strong>

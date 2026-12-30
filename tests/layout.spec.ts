@@ -36,6 +36,22 @@ test('Адаптация таблицы, сводки и переключате�
   expect(issues).toEqual([])
 })
 
+test('На первом экране телефона видны статус, сумма и скачивание', async ({ page }, info) => {
+  const sizes: [number, number][] = info.project.name === 'phone'
+    ? [[375, 667], [390, 844], [568, 320], [667, 375], [844, 390]]
+    : [[800, 360], [896, 414], [960, 440]]
+  await page.goto('/')
+  await page.locator('.primary').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    for (const selector of ['.progress p', '.bill-total', '.primary']) {
+      await expect(page.locator(selector), width + '×' + height + ' ' + selector)
+        .toBeInViewport({ ratio: 1, timeout: 2000 })
+    }
+  }
+})
+
 test('Нет автоматических нарушений WCAG A и AA на основной странице', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Состав заявки').waitFor()

@@ -167,7 +167,7 @@ test('В браузере без новых методов AbortSignal и Popove
 test('У обеих сумм есть причина исключения товара и понятен следующий шаг', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.progress p')).toContainText('Дождитесь ответа поставщика. Сейчас платить не нужно.')
-  await expect(page.locator('.progress p')).toContainText('Сумма заявки может измениться.')
+  await expect(page.locator('.progress p')).toContainText('Если найдём, добавим стоимость к сумме заявки.')
   const notes = page.locator('.bill .amount-note, .totals .amount-note')
   const pending = 'Без позиции № 10. Её цена пока неизвестна.'
   await expect(notes).toHaveText([pending, pending])
@@ -176,8 +176,47 @@ test('У обеих сумм есть причина исключения тов
   await page.locator('.picker-button').click()
   await page.getByRole('button', { name: /Подбор завершён/ }).click()
   await expect(page.locator('.progress p')).toContainText('Проверьте остальные позиции и скачайте счёт.')
+  await expect(page.locator('.progress p')).toContainText('после оплаты товары отгрузят в сроки из таблицы')
+  await expect(page.locator('.progress p')).toContainText('Этот счёт учебный, платить не нужно.')
   const complete = 'Без позиции № 10. Товара нет у поставщиков.'
   await expect(notes).toHaveText([complete, complete])
   await expect(page.locator('.payment')).toHaveText('Не оплачен')
   await expect(page.locator('.bill-total strong')).toHaveText('131 786 ₽')
+})
+
+test('Повторный выбор того же этапа сохраняет фильтр и строки', async ({ page }) => {
+  await page.goto('/')
+  for (const [phase, filter, count] of [
+    ['Часть товаров подобрана', 'В подборе', 1],
+    ['Подбор начат', 'Подобрано', 4],
+    ['Подбор завершён', 'Без предложения', 1],
+  ] as const) {
+    await page.locator('.picker-button').click()
+    await page.getByRole('button', { name: new RegExp(phase) }).click()
+    const button = page.getByRole('group', { name: 'Фильтр по статусу' })
+      .getByRole('button', { name: new RegExp(filter) })
+    await button.click()
+    await page.locator('.picker-button').click()
+    await page.locator('.picker-list [aria-pressed=true]').click()
+    await expect(page.locator('.picker-dialog')).toBeHidden()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('tbody tr')).toHaveCount(count)
+  }
+})
+
+test('Ссылка на проверенный счёт доступна и через минуту', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  const first = page.waitForEvent('download')
+  await page.locator('.primary').click()
+  const invoice = await first
+  await page.clock.fastForward(60_000)
+  const second = page.waitForEvent('download')
+  await page.locator('.primary').click()
+  const repeat = await second
+  expect(repeat.url()).toBe(invoice.url())
+  const original = await readFile('public/invoice-demo.pdf')
+  for (const file of [invoice, repeat]) {
+    expect((await readFile(await file.path())).equals(original)).toBe(true)
+  }
 })
