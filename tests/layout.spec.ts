@@ -52,7 +52,8 @@ test('Увеличение текста до 200% и длинное назван
   const title = page.locator('tbody .requested').first()
   await title.waitFor()
   await title.evaluate(el => el.append(' · ' + 'ДлинноеНаименование'.repeat(8)))
-  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  await page.locator('html').evaluate(node => { node.style.fontSize = '200%' })
+  await expect(page.locator('html')).toHaveCSS('font-size', '32px')
   const widths = testInfo.project.name === 'phone' ? [320, 390] : [800, 1024, 1440]
   const issues = []
   for (const width of widths) {
