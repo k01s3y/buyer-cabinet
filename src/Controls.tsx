@@ -1,6 +1,6 @@
-import { useId, useRef } from 'react'
+import { useRef } from 'react'
 import { Building2, Check, ChevronDown, SlidersHorizontal, X } from 'lucide-react'
-import { examples, order, type Example } from './order.ts'
+import { examples, firstOfferCount, order, type Example } from './order.ts'
 
 export function Header() {
   const payerDialog = useRef<HTMLDialogElement>(null)
@@ -17,7 +17,7 @@ export function Header() {
           <span className="org">{payer.name}</span>
           <span className="details-label">Реквизиты</span>
         </button>
-        <dialog ref={payerDialog} aria-labelledby="payer-title"
+        <dialog className="payer-dialog" ref={payerDialog} aria-labelledby="payer-title"
           onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
           <div className="dialog-inner">
             <div className="dialog-head">
@@ -40,36 +40,45 @@ export function Header() {
 }
 
 const descriptions: Record<Example, string> = {
-  received: 'Все 10 позиций в очереди',
-  picking: 'Подобраны первые 4 позиции',
-  partial: 'Исходные данные · 9 из 10 в счёте',
-  complete: 'Пример · одного товара нет',
+  received: `В очереди на подбор · ${order.items.length} из ${order.items.length}`,
+  picking: `Есть цены · ${firstOfferCount} из ${order.items.length}`,
+  partial: `Исходные данные · ${order.processedCount} из ${order.items.length} в счёте`,
+  complete: 'Пример · получены все ответы',
 }
 
 export function DemoPicker({ value, onChange }: { value: Example; onChange: (value: Example) => void }) {
-  const popup = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDialogElement>(null)
   return (
     <div className="picker">
-      <button ref={trigger} className="picker-button" popoverTarget={popup} aria-label="Демо · Сменить этап">
+      <button className="picker-button" aria-haspopup="dialog" aria-label="Демо · Сменить этап"
+        onClick={e => {
+          // Диалог сам вернёт фокус на открывшую его кнопку.
+          e.currentTarget.focus({ preventScroll: true })
+          panel.current?.showModal()
+        }}>
         <SlidersHorizontal size={16} /><span>Демо<span className="picker-action"> · Сменить этап</span></span>
         <ChevronDown size={16} />
       </button>
-      <div id={popup} className="picker-list" ref={panel} popover="auto"
-        role="group" aria-label="Этапы заявки">
-        <p>Этапы заявки в демо</p>
-        {(Object.keys(examples) as Example[]).map(key =>
-          <button key={key} aria-pressed={key === value} onClick={() => {
-            panel.current?.hidePopover()
-            trigger.current?.focus()
-            onChange(key)
-          }}>
-            <span>{examples[key].label}<small>{descriptions[key]}</small></span>
-            {key === value && <Check size={18} />}
-          </button>
-        )}
-      </div>
+      <dialog className="picker-dialog" ref={panel} aria-labelledby="picker-title"
+        onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+        <div className="picker-content">
+          <div className="dialog-head">
+            <h2 id="picker-title">Этапы заявки в демо</h2>
+            <button className="close" aria-label="Закрыть выбор этапа" onClick={() => panel.current?.close()}><X /></button>
+          </div>
+          <div className="picker-list">
+            {(Object.keys(examples) as Example[]).map(key =>
+              <button key={key} aria-pressed={key === value} onClick={() => {
+                panel.current?.close()
+                onChange(key)
+              }}>
+                <span>{examples[key].label}<small>{descriptions[key]}</small></span>
+                {key === value && <Check size={18} />}
+              </button>
+            )}
+          </div>
+        </div>
+      </dialog>
     </div>
   )
 }

@@ -26,7 +26,7 @@ test('Адаптация таблицы, сводки и переключате�
       await page.screenshot({path: testInfo.outputPath(width + '.png'), fullPage:true})
     }
     await page.locator('.picker-button').click()
-    const menu = page.locator('.picker-list')
+    const menu = page.locator('.picker-dialog')
     await expect(menu).toBeVisible()
     const box = await menu.boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)
@@ -74,7 +74,7 @@ test('Увеличение текста до 200% и длинное назван
 
 test('Окна демо и реквизитов помещаются на экране', async ({ page }, testInfo) => {
   await page.goto('/')
-  for (const [label, selector] of [[/Демо/, '.picker-list'], [/Реквизиты/, 'dialog']] as const) {
+  for (const [label, selector] of [[/Демо/, '.picker-dialog'], [/Реквизиты/, '.payer-dialog']] as const) {
     await page.getByRole('button', { name: label }).click()
     const popup = page.locator(selector)
     await expect(popup).toBeVisible()

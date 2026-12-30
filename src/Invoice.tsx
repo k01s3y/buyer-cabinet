@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, Clock3, Download, FileClock, Info, LoaderCircle, RotateCw } from 'lucide-react'
-import { money, order, positions, type Snapshot } from './order.ts'
+import { money, order, paymentLabel, positions, type Snapshot } from './order.ts'
 
-// У демо один неизменяемый документ. Не выдаём вместо него другой или неполный файл.
-const invoiceSha256 = '2ef1a0789df8505bd1e3615409a79b0af3f1978f07ba7931021730a383d8c7fd'
+declare const __INVOICE_META__: { bytes: number; sha256: string }
+
+const sizeKB = Math.ceil(__INVOICE_META__.bytes / 1024)
+
+class InvalidInvoice extends Error {}
 
 async function savePdf(signal: AbortSignal) {
   const { filename, number } = order.invoice
   const response = await fetch('/' + filename, { signal })
   if (!response.ok) throw new Error('Счёт недоступен')
   const file = await response.blob()
+  if (file.size !== __INVOICE_META__.bytes) throw new InvalidInvoice()
   const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   const checksum = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-  signal.throwIfAborted()
-  if (checksum !== invoiceSha256) throw new Error('Счёт не совпал с оригиналом')
+  if (signal.aborted) return
+  if (checksum !== __INVOICE_META__.sha256) throw new InvalidInvoice()
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = 'Счёт-' + number + '.pdf'
@@ -24,36 +28,54 @@ async function savePdf(signal: AbortSignal) {
 }
 
 function DownloadButton() {
-  const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'done'>('idle')
+  const [state, setState] = useState<'idle' | 'loading' | 'done' | 'timeout' | 'invalid' | 'failed'>('idle')
   const inFlight = useRef<AbortController | null>(null)
-  useEffect(() => () => inFlight.current?.abort(), [])
+  const nextAllowed = useRef(0)
+  useEffect(() => () => {
+    inFlight.current?.abort()
+    inFlight.current = null
+  }, [])
+
   const busy = state === 'loading'
-  const failed = state === 'failed'
+  const error = state === 'timeout' ? 'Счёт не загрузился за 15 секунд. Попробуйте ещё раз.'
+    : state === 'invalid' ? 'Получен неверный файл счёта. Попробуйте скачать его ещё раз.'
+    : state === 'failed' ? 'Не удалось загрузить PDF. Проверьте соединение и попробуйте ещё раз.'
+    : ''
+
   async function download() {
-    if (inFlight.current) return
+    if (inFlight.current || Date.now() < nextAllowed.current) return
     const request = new AbortController()
     inFlight.current = request
     setState('loading')
+    const timer = window.setTimeout(() => request.abort(), 15000)
     try {
-      await savePdf(AbortSignal.any([request.signal, AbortSignal.timeout(15000)]))
+      await savePdf(request.signal)
+      if (inFlight.current !== request) return
+      if (request.signal.aborted) {
+        setState('timeout')
+        return
+      }
+      // Случайное двойное нажатие не должно сохранять две копии.
+      nextAllowed.current = Date.now() + 700
       setState('done')
-      // Не запускать второе сохранение по случайному двойному клику.
-      window.setTimeout(() => { inFlight.current = null }, 700)
-    } catch {
-      if (request.signal.aborted) return
-      inFlight.current = null
-      setState('failed')
+    } catch (reason) {
+      // Смена этапа снимает запрос без сообщения об ошибке.
+      if (inFlight.current !== request) return
+      setState(request.signal.aborted ? 'timeout' : reason instanceof InvalidInvoice ? 'invalid' : 'failed')
+    } finally {
+      window.clearTimeout(timer)
+      if (inFlight.current === request) inFlight.current = null
     }
   }
   return (
     <>
       <button className="primary" onClick={download} aria-disabled={busy} aria-busy={busy}>
-        {busy ? <LoaderCircle className="spin" size={19} /> : failed ? <RotateCw size={18} /> : <Download size={19} />}
-        {busy ? 'Загружаем…' : failed ? 'Скачать ещё раз' : 'Скачать счёт'}
-        <span className="file-format">PDF · 78 КБ</span>
+        {busy ? <LoaderCircle className="spin" size={19} /> : error ? <RotateCw size={18} /> : <Download size={19} />}
+        {busy ? 'Загружаем…' : error ? 'Скачать ещё раз' : 'Скачать счёт'}
+        <span className="file-format">PDF · {sizeKB} КБ</span>
       </button>
       <p className="sr-only" role="status">{state === 'done' ? 'Счёт передан браузеру для скачивания' : busy ? 'Загрузка счёта' : ''}</p>
-      {failed && <p className="error" role="alert"><CircleAlert size={16} />Не удалось загрузить PDF. Проверьте соединение и попробуйте ещё раз.</p>}
+      {error && <p className="error" role="alert"><CircleAlert size={16} />{error}</p>}
     </>
   )
 }
@@ -72,15 +94,16 @@ export function Invoice({ data }: { data: Snapshot }) {
     <section className="bill" aria-labelledby="invoice-heading">
       <div className="bill-head">
         <h2 id="invoice-heading">Счёт № {order.invoice.number}</h2>
-        <span className="payment"><Clock3 size={15} />{data.payment === 'unpaid' ? 'Не оплачен' : 'Оплачен'}</span>
+        <span className="payment"><Clock3 size={15} />{paymentLabel(data.payment)}</span>
       </div>
       <div className="bill-total">
         <strong>{money(data.total)}</strong>
         <span>за {n} {positions(n)}</span>
+        {data.amountNote && <small className="amount-note">{data.amountNote}</small>}
       </div>
       <DownloadButton />
-      {data.example === 'complete' && <p className="footnote">
-        В PDF позиция № 10 ещё в подборе. Счёт выставили до ответа поставщиков.
+      {data.example === 'complete' && data.remaining[0] && <p className="footnote">
+        В PDF позиция № {data.remaining[0].id} ещё в подборе. Счёт выставили до ответа поставщиков.
       </p>}
       <p className="note"><Info size={15} />Учебный счёт. Оплачивать не нужно.</p>
     </section>

@@ -18,7 +18,7 @@ test('Прямые углы таблицы, радиусы элементов и
     }
     check('.table-frame, table, tr, th, td, .filters button:nth-child(2)', 'border-radius', '0px')
     check('button:not(.filters button), .filters', 'border-radius', '4px')
-    check('.progress, .bill, dialog, .picker-list', 'border-radius', '8px')
+    check('.progress, .bill, dialog', 'border-radius', '8px')
     check('.number, .eta, .totals', 'text-align', 'right')
     check('.number, .totals', 'font-variant-numeric', 'tabular-nums')
     if (getComputedStyle(document.querySelector('table')!).display === 'table') {
@@ -61,7 +61,7 @@ test('На низком экране и с крупным шрифтом дос�
     await page.locator('.picker-button').click()
     const menu = page.locator('.picker-list')
     await expect(menu).toBeVisible()
-    const box = await menu.boundingBox()
+    const box = await page.locator('.picker-dialog').boundingBox()
     expect(box!.y).toBeGreaterThanOrEqual(0)
     expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1)
     expect(box!.x).toBeGreaterThanOrEqual(0)
@@ -128,4 +128,56 @@ test('При сбое загрузки скрипта есть понятный 
   await page.getByRole('link', { name: 'обновите страницу' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(10)
   await expect(page.locator('.startup')).toHaveCount(0)
+})
+
+test('В браузере без новых методов AbortSignal и Popover можно получить PDF и сменить этап', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const key of ['any', 'timeout']) Object.defineProperty(AbortSignal, key, { value: undefined })
+    Object.defineProperty(AbortSignal.prototype, 'throwIfAborted', { value: undefined })
+    for (const key of ['popover', 'hidePopover', 'showPopover', 'togglePopover']) {
+      Reflect.deleteProperty(HTMLElement.prototype, key)
+    }
+    Reflect.deleteProperty(HTMLButtonElement.prototype, 'popoverTargetElement')
+  })
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/')
+  const menu = page.locator('.picker-dialog')
+  await expect(page.locator('[popover], [popovertarget]')).toHaveCount(0)
+  await expect(page.locator('.primary')).toBeVisible()
+  await expect(menu).toBeHidden()
+  const file = page.waitForEvent('download')
+  await page.locator('.primary').click()
+  const original = await readFile('public/invoice-demo.pdf')
+  expect((await readFile(await (await file).path())).equals(original)).toBe(true)
+  await expect(page.locator('.file-format')).toHaveText('PDF · ' + Math.ceil(original.length / 1024) + ' КБ')
+  const trigger = page.getByRole('button', { name: /Демо/ })
+  await trigger.click()
+  await expect(menu).toBeVisible()
+  await menu.getByRole('button', { name: /Заявка принята/ }).click()
+  await expect(page.locator('.progress h2')).toHaveText('Получили вашу заявку')
+  await expect(page.locator('.primary')).toHaveCount(0)
+  await trigger.click()
+  await menu.getByRole('button', { name: /Закрыть/ }).click()
+  await expect(menu).toBeHidden()
+  await expect(trigger).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('У обеих сумм есть причина исключения товара и понятен следующий шаг', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.progress p')).toContainText('Дождитесь ответа поставщика. Сейчас платить не нужно.')
+  await expect(page.locator('.progress p')).toContainText('Сумма заявки может измениться.')
+  const notes = page.locator('.bill .amount-note, .totals .amount-note')
+  const pending = 'Без позиции № 10. Её цена пока неизвестна.'
+  await expect(notes).toHaveText([pending, pending])
+  await page.getByRole('button', { name: /Подобрано 9/ }).click()
+  await expect(notes).toHaveText([pending, pending])
+  await page.locator('.picker-button').click()
+  await page.getByRole('button', { name: /Подбор завершён/ }).click()
+  await expect(page.locator('.progress p')).toContainText('Проверьте остальные позиции и скачайте счёт.')
+  const complete = 'Без позиции № 10. Товара нет у поставщиков.'
+  await expect(notes).toHaveText([complete, complete])
+  await expect(page.locator('.payment')).toHaveText('Не оплачен')
+  await expect(page.locator('.bill-total strong')).toHaveText('131 786 ₽')
 })

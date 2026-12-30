@@ -75,31 +75,15 @@ h2 { font-size: 1.44rem; font-weight: 620 }
   font-size: .875rem; font-weight: 510; color: #39485e;
   min-height: 38px; border: 1px solid #cdd6e3; background: white; padding: 8px 12px;
 }
-.picker-button:hover, .picker:has(:popover-open) .picker-button { background: #edf3fd; border-color: #9ab5ea }
+.picker-button:hover { background: #edf3fd; border-color: #9ab5ea }
 .picker-button svg:last-child { margin-left: 4px }
-.picker-list {
-  color: var(--ink); width: min(max(316px, 19rem), 100vw - 24px);
-  border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 6px;
-  box-shadow: 0 10px 32px #16254a26;
-  position: fixed; inset: 0; margin: auto;
-  max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-}
-/* Если под кнопкой мало места, все варианты доступны в центре экрана. */
-@position-try --menu-center {
-  position-area: none; inset: 0; margin: auto; justify-self: center;
-}
-@supports (position-try-fallbacks: --menu-center) {
-  .picker-button { anchor-name: --switcher }
-  .picker-list {
-    position-anchor: --switcher; inset: auto; position-area: bottom span-left;
-    justify-self: end; margin: 6px 0 0; position-try-fallbacks: --menu-center;
-  }
-}
-.picker-list p { color: var(--muted); font-size: .8125rem; padding: 8px 10px 10px }
+.picker-dialog { width: min(max(364px, 22rem), 100% - 24px); overscroll-behavior: contain }
+.picker-content { padding: 10px }
+.picker-content .dialog-head { padding: 6px 10px 12px; gap: 8px }
+.picker-content h2 { font-size: 1.1rem; font-weight: 600 }
 .picker-list button {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 11px 10px; width: 100%; text-align: left; font-weight: 550; font-size: .9375rem;
+  padding: 11px 10px; width: 100%; gap: 6px; text-align: left; font-weight: 550; font-size: .9375rem;
 }
 .picker-list button:hover { background: #f4f6fb }
 .picker-list button[aria-pressed=true] { color: var(--accent); background: var(--light) }
@@ -177,6 +161,8 @@ dialog .note { margin-top: 16px }
 .progress p { max-width: min(60%, 425px); color: #3e5069; margin: 9px 0 13px; line-height: 1.5 }
 .inline-action { color: #124eca; font-weight: 550; font-size: .89rem; min-height: 36px }
 .progress .inline-action { margin: auto 0 -7px }
+.progress.simple :is(h2, p) { max-width: min(100%, 56ch) }
+.progress.simple::before { display: none }
 .bill { background: white; border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-between }
 .bill-head { gap: 8px; flex-wrap: wrap }
 .bill h2 { font-size: 1rem; letter-spacing: -.018em; font-weight: 560 }
@@ -184,6 +170,9 @@ dialog .note { margin-top: 16px }
 .bill-total { flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 14px 0 20px }
 .bill-total strong { font-weight: 650; letter-spacing: -.04em; font-size: clamp(2.1rem, 2.65vw, 2.4rem); line-height: 1.12 }
 .bill-total span { color: var(--muted); font-size: .89rem }
+.amount-note { flex-basis: 100%; color: var(--muted); font-size: .8125rem; font-weight: 400; line-height: 1.45 }
+.bill-total .amount-note { margin-top: 2px }
+.totals .amount-note { margin-top: -3px }
 .primary {
   min-height: 48px; background: var(--primary); color: white; justify-content: center;
   font-weight: 565; font-size: .965rem; padding: 12px; flex-wrap: wrap;
@@ -419,9 +408,8 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .steps li { gap: 4px }
   .steps li + li::before { width: 12px; margin: 0 4px; min-width: 12px }
   .progress h2 { font-size: 1.24rem; max-width: 100% }
-  .diagram { width: 40%; top: 56%; right: 0 }
-  .diagram svg { display: none }
-  .progress p { max-width: 67%; font-size: .855rem }
+  .diagram { display: none }
+  .progress p { max-width: 100%; font-size: .89rem }
   .inline-action { font-size: .85rem }
   .bill h2 { font-size: .91rem }
   .bill-total strong { font-size: 1.9rem }
@@ -432,8 +420,9 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
 }
 @media (max-width: 380px) {
   :root { --gutter: 12px; --panel-pad: 14px }
-  .progress p { font-size: .835rem; max-width: 68% }
+  .progress p { font-size: .875rem }
   .bill-head h2 { font-size: .84rem }
+  .amount-note { font-size: .77rem }
   .payment { font-size: .72rem; gap: 4px }
   .bill .note { font-size: .75rem }
   .filters button { font-size: .75rem; padding-inline: 4px }

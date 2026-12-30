@@ -2,6 +2,8 @@ import source from './data/order.json' with { type: 'json' }
 
 export type Item = typeof source.items[number]
 export const order = source
+// В промежуточном примере поставщики ответили только по началу списка.
+export const firstOfferCount = Math.min(4, order.processedCount)
 export const steps = ['Принята', 'Подбор', 'Предложение'] as const
 export const examples = {
   received: { label: 'Заявка принята', step: 0 },
@@ -27,6 +29,22 @@ export function positions(n: number) {
   return 'позиций'
 }
 
+export function paymentLabel(status: unknown) {
+  switch (status) {
+    case 'paid': return 'Оплачен'
+    case 'unpaid': return 'Не оплачен'
+    default: return 'Статус оплаты уточняется'
+  }
+}
+
+function exclusionNote(remaining: Item[], example: Example) {
+  const [item] = remaining
+  if (!item) return ''
+  if (remaining.length > 1) return 'Учтены только позиции с известной ценой.'
+  const reason = example === 'complete' ? 'Товара нет у поставщиков.' : 'Её цена пока неизвестна.'
+  return `Без позиции № ${item.id}. ${reason}`
+}
+
 export function sum(items: readonly Item[]) {
   // У строки без предложения нет цены. Нулевая цена, если задана, допустима.
   let total = 0
@@ -47,7 +65,7 @@ export function sum(items: readonly Item[]) {
 // Снимки показывают одну заявку в разные моменты. Исходный JSON не меняется.
 export function snapshot(example: Example) {
   const { step } = examples[example]
-  const limit = { received: 0, picking: 4, partial: order.processedCount, complete: order.processedCount }
+  const limit = { received: 0, picking: firstOfferCount, partial: order.processedCount, complete: order.processedCount }
   const visibleOffers = order.items.filter(row => row.status === 'matched').slice(0, limit[example])
   const items = order.items.map((row) => {
     if (visibleOffers.includes(row)) return row
@@ -63,6 +81,7 @@ export function snapshot(example: Example) {
   const issued = example === 'partial' || example === 'complete'
   return {
     items, example, step, matched, remaining, issued, total: sum(items),
+    amountNote: exclusionNote(remaining, example),
     payment: issued ? order.paymentStatus : null,
   }
 }

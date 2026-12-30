@@ -90,7 +90,11 @@ export function Items({ data, filter, onFilter }: ItemsProps) {
               document.getElementById('items-title')?.focus()
             }}>Показать все позиции</button>
             : matched.length > 0
-            ? <><span>Итого за {matched.length} {positions(matched.length)}</span><strong>{money(total)}</strong></>
+            ? <>
+              <span>Итого за {matched.length} {positions(matched.length)}</span>
+              <strong>{money(total)}</strong>
+              {data.amountNote && <span className="amount-note">{data.amountNote}</span>}
+            </>
             : <span>Итог появится после подбора товаров</span>}
         </div>
       </div>

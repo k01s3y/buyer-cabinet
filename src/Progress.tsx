@@ -23,6 +23,9 @@ function Diagram() {
 
 export function Progress({ data, onInspect }: { data: Snapshot; onInspect: () => void }) {
   const { example, step, matched, items, remaining } = data
+  const [unmatched] = remaining
+  const product = unmatched && remaining.length === 1 ? `товар «${unmatched.clientName}»` : 'остальные товары'
+  const showDiagram = example === 'partial' && unmatched?.clientName.includes('Тройник')
   const heading: Record<Example, string> = {
     received: 'Получили вашу заявку',
     picking: 'Подбираем товары',
@@ -32,12 +35,12 @@ export function Progress({ data, onInspect }: { data: Snapshot; onInspect: () =>
   const body: Record<Example, string> = {
     received: 'Проверим все позиции и начнём искать товары у поставщиков. От вас пока ничего не требуется.',
     picking: `Нашли товары для ${matched.length} из ${items.length} позиций. Уточняем остальные цены и сроки. Дождитесь предложения.`,
-    partial: `Ищем тройник DN160/110 45°. В счёт он не входит. После подбора сумма заявки может измениться. Пока ничего делать не нужно.`,
-    complete: 'Тройника DN160/110 45° нет у поставщиков. Проверьте остальные позиции. Сумма счёта не изменилась.',
+    partial: `Ищем ${product}. Дождитесь ответа поставщика. Сейчас платить не нужно. Сумма заявки может измениться.`,
+    complete: `Поставщики не нашли ${product}. Проверьте остальные позиции и скачайте счёт. Оплачивать его не нужно.`,
   }
   return (
-    <section className="progress" aria-label="Обработка заявки">
-      <Diagram />
+    <section className={showDiagram ? 'progress' : 'progress simple'} aria-label="Обработка заявки">
+      {showDiagram && <Diagram />}
       <ol className="steps" aria-label="Этапы обработки">
         {steps.map((label, index) => {
           const done = index < step || step === steps.length - 1

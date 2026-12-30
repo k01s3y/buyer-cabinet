@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { order, money, snapshot, sum } from '../src/order.ts'
+import { order, money, paymentLabel, snapshot, sum } from '../src/order.ts'
 
 test('Количество × цена совпадает с каждой строкой и итогом учебной заявки', () => {
   const view = snapshot('partial')
@@ -65,4 +65,19 @@ test('В сборку попадает исходный учебный счёт'
   const bytes = readFileSync(new URL('../public/' + order.invoice.filename, import.meta.url))
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
     '2ef1a0789df8505bd1e3615409a79b0af3f1978f07ba7931021730a383d8c7fd')
+})
+
+test('Только подтверждённая оплата даёт статус «Оплачен»', () => {
+  assert.equal(paymentLabel('paid'), 'Оплачен')
+  assert.equal(paymentLabel('unpaid'), 'Не оплачен')
+  for (const value of ['pending', 'partial', 'cancelled', 'unknown', '', null, undefined, true]) {
+    assert.equal(paymentLabel(value), 'Статус оплаты уточняется')
+  }
+})
+
+test('Пояснение к сумме зависит от результата поиска и номера строки', () => {
+  const view = snapshot('partial')
+  assert.equal(view.amountNote, 'Без позиции № ' + view.remaining[0].id + '. Её цена пока неизвестна.')
+  assert.equal(snapshot('complete').amountNote, 'Без позиции № 10. Товара нет у поставщиков.')
+  assert.equal(snapshot('picking').amountNote, 'Учтены только позиции с известной ценой.')
 })
