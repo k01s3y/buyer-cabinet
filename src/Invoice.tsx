@@ -1,16 +1,19 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CircleAlert, Clock3, Download, FileClock, Info, LoaderCircle, RotateCw } from 'lucide-react'
 import { money, order, positions, type Snapshot } from './order.ts'
 
-async function savePdf() {
+// У демо один неизменяемый документ. Не выдаём вместо него другой или неполный файл.
+const invoiceSha256 = '2ef1a0789df8505bd1e3615409a79b0af3f1978f07ba7931021730a383d8c7fd'
+
+async function savePdf(signal: AbortSignal) {
   const { filename, number } = order.invoice
-  const response = await fetch('/' + filename, { signal: AbortSignal.timeout(15000) })
+  const response = await fetch('/' + filename, { signal })
   if (!response.ok) throw new Error('Счёт недоступен')
   const file = await response.blob()
-  // Статический хостинг может вернуть страницу с кодом 200 вместо PDF.
-  if (await file.slice(0, 5).text() !== '%PDF-' || !(await file.slice(-1024).text()).includes('%%EOF')) {
-    throw new Error('Неверный формат счёта')
-  }
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  const checksum = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+  signal.throwIfAborted()
+  if (checksum !== invoiceSha256) throw new Error('Счёт не совпал с оригиналом')
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = 'Счёт-' + number + '.pdf'
@@ -22,20 +25,23 @@ async function savePdf() {
 
 function DownloadButton() {
   const [state, setState] = useState<'idle' | 'loading' | 'failed' | 'done'>('idle')
-  const inFlight = useRef(false)
+  const inFlight = useRef<AbortController | null>(null)
+  useEffect(() => () => inFlight.current?.abort(), [])
   const busy = state === 'loading'
   const failed = state === 'failed'
   async function download() {
     if (inFlight.current) return
-    inFlight.current = true
+    const request = new AbortController()
+    inFlight.current = request
     setState('loading')
     try {
-      await savePdf()
+      await savePdf(AbortSignal.any([request.signal, AbortSignal.timeout(15000)]))
       setState('done')
       // Не запускать второе сохранение по случайному двойному клику.
-      window.setTimeout(() => { inFlight.current = false }, 700)
+      window.setTimeout(() => { inFlight.current = null }, 700)
     } catch {
-      inFlight.current = false
+      if (request.signal.aborted) return
+      inFlight.current = null
       setState('failed')
     }
   }
@@ -73,6 +79,9 @@ export function Invoice({ data }: { data: Snapshot }) {
         <span>за {n} {positions(n)}</span>
       </div>
       <DownloadButton />
+      {data.example === 'complete' && <p className="footnote">
+        В PDF позиция № 10 ещё в подборе. Счёт выставили до ответа поставщиков.
+      </p>}
       <p className="note"><Info size={15} />Учебный счёт. Оплачивать не нужно.</p>
     </section>
   )

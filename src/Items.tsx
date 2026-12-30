@@ -94,7 +94,6 @@ export function Items({ data, filter, onFilter }: ItemsProps) {
             : <span>Итог появится после подбора товаров</span>}
         </div>
       </div>
-      {done && <p className="footnote">Пример завершения подбора. В момент выставления счёта позиция № 10 ещё была в подборе.</p>}
     </section>
   )
 }

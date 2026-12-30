@@ -47,7 +47,10 @@ button:focus-visible, a:focus-visible, h1:focus-visible, h2:focus-visible {
 .header-inner, .page-title, .toolbar, .bill-head, .dialog-head, footer {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
-.top, main.wrap { container-type: inline-size }
+#root { container: page / inline-size }
+main.wrap { container-type: inline-size }
+.startup { max-width: 32rem; margin: 20vh auto; padding: 20px; text-align: center }
+.startup a { color: var(--accent); text-decoration: underline }
 .header-inner { min-height: 72px; padding-block: 12px }
 .identity, .brand, .payer, .picker-button, .inline-action, .primary,
 .payment, .note, .no-match, .bill-total, .error, footer a {
@@ -75,16 +78,22 @@ h2 { font-size: 1.44rem; font-weight: 620 }
 .picker-button:hover, .picker:has(:popover-open) .picker-button { background: #edf3fd; border-color: #9ab5ea }
 .picker-button svg:last-child { margin-left: 4px }
 .picker-list {
-  color: var(--ink); width: min(316px, 100vw - 32px);
+  color: var(--ink); width: min(max(316px, 19rem), 100vw - 24px);
   border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 6px;
-  box-shadow: 0 10px 32px #16254a26; margin: 0;
-  position: absolute; inset: 150px max(var(--gutter), (100% - var(--max-width))/2) auto auto;
+  box-shadow: 0 10px 32px #16254a26;
+  position: fixed; inset: 0; margin: auto;
+  max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
-@supports (position-area: bottom) {
+/* Если под кнопкой мало места, все варианты доступны в центре экрана. */
+@position-try --menu-center {
+  position-area: none; inset: 0; margin: auto; justify-self: center;
+}
+@supports (position-try-fallbacks: --menu-center) {
   .picker-button { anchor-name: --switcher }
   .picker-list {
     position-anchor: --switcher; inset: auto; position-area: bottom span-left;
-    justify-self: end; margin-top: 6px; max-height: 80vh;
+    justify-self: end; margin: 6px 0 0; position-try-fallbacks: --menu-center;
   }
 }
 .picker-list p { color: var(--muted); font-size: .8125rem; padding: 8px 10px 10px }
@@ -98,7 +107,8 @@ h2 { font-size: 1.44rem; font-weight: 620 }
 .picker-list button:focus-visible { outline-offset: -2px }
 dialog {
   border-radius: var(--panel-radius); background: white; color: var(--ink);
-  padding: 0; border: none; width: min(460px, 100% - 32px);
+  padding: 0; border: none; width: min(max(460px, 28rem), 100% - 24px);
+  max-width: calc(100% - 24px); max-height: calc(100dvh - 24px); overflow-wrap: anywhere;
 }
 dialog::backdrop { background: #0a162b70 }
 .dialog-inner { padding: var(--panel-pad) }
@@ -141,15 +151,15 @@ dialog .note { margin-top: 16px }
 .guides { stroke: #7499d6; stroke-width: .8; opacity: .6 }
 .leaders { stroke: #658bd1; stroke-width: 1.15 }
 .leaders circle { fill: white; stroke: var(--primary) }
-.diagram text { font: 500 13px 'Golos Text Variable', sans-serif; fill: #345b96; letter-spacing: .03em }
+.diagram text { font: 500 13px 'Golos Text Variable', sans-serif; fill: #203f77; letter-spacing: .03em }
 .steps {
   display: flex; align-items: center; padding: 0; list-style: none;
-  font-size: .81rem; line-height: 1.25; font-weight: 500; margin: 1px 0 24px; width: 56%;
+  font-size: .81rem; line-height: 1.25; font-weight: 500; margin: 1px 0 24px; width: max(56%, 18rem); max-width: 100%;
 }
-.steps li { display: flex; gap: 6px; min-width: 0; overflow-wrap: anywhere; align-items: center; color: #516583 }
+.steps li { display: flex; gap: 6px; min-width: 0; overflow-wrap: anywhere; align-items: center; color: #3e5069 }
 .steps li + li { flex: 1 1 auto }
 .steps li + li::before {
-  content: ''; display: block; width: clamp(12px, 1.7vw, 28px); flex-grow: 1;
+  content: ''; display: block; width: 12px; flex-grow: 1;
   background: #9fb3d3; height: 1px; margin: 0 5px;
 }
 .steps li:is(.finished,.current)::before { background: var(--primary) }
@@ -157,7 +167,7 @@ dialog .note { margin-top: 16px }
 .steps .current { font-weight: 630 }
 .node {
   width: 16px; height: 16px; border-radius: 50%; flex: none;
-  border: 1.5px solid #768bab; display: grid; place-items: center;
+  border: 1.5px solid #50627c; display: grid; place-items: center;
 }
 .finished .node { background: var(--primary); color: white; border: 0 }
 .finished .node .lucide { stroke-width: 3 }
@@ -225,6 +235,7 @@ table { width: 100%; border-spacing: 0; table-layout: fixed; font-size: .91rem; 
 .col-total { width: 10.2% }
 .col-eta { width: 14.8% }
 th, td { padding: 10px 13px; text-align: left; vertical-align: middle; font-weight: 400; overflow-wrap: anywhere }
+thead .number, tbody .number { padding-inline: 8px }
 .index { text-align: center; color: var(--muted) }
 .number, .totals { text-align: right; font-variant-numeric: tabular-nums }
 thead th { background: #edf1f6; color: #47576d; font-size: .8125rem; height: var(--row-height); font-weight: 530; padding-block: 9px }
@@ -254,10 +265,13 @@ tbody .eta { color: #36445a }
   min-height: 70px; padding: 16px 22px; border-top: 1px solid var(--line); flex-wrap: wrap;
 }
 .totals strong { font-size: 1.33rem; font-weight: 630 }
-.footnote { font-size: .875rem; margin-top: 14px }
+.bill .footnote { font-size: .8125rem; margin-top: 10px }
 footer { padding: 22px 0 30px; color: var(--muted); font-size: .8125rem }
 footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
 
+@media (min-width: 1241px) {
+  .steps li { min-width: max-content }
+}
 @media (max-width: 1240px) {
   :root { --gutter: 3.5vw }
   .summary { gap: 16px }
@@ -301,6 +315,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .bill .note { margin: 0; grid-column: 2 }
   .bill .primary { grid-area: 1/2 }
   .bill .error { grid-column: 2; margin-top: 0 }
+  .bill .footnote { grid-column: 1 / -1; grid-row: 3; margin-top: 0 }
   .upcoming { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px }
   .upcoming .lucide { grid-row: 1/3; align-self: center }
   .estimate { grid-column: 2; padding-top: 8px; margin-top: 6px }
@@ -312,7 +327,6 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .eta { padding-right: 12px }
   th, td { padding-inline: 7px }
   .index { padding-inline: 2px }
-  @supports not (position-area: bottom) { .picker-list { top: 141px } }
 }
 @media (max-width: 799px) {
   :root { --gutter: 20px }
@@ -320,7 +334,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .brand { font-size: 1.45rem; gap: 5px }
   .brand img { width: 30px; height: 30px }
   .progress { padding: 22px }
-  .progress h2 { font-size: 1.38rem }
+  .progress h2 { font-size: 1.38rem; max-width: 62% }
   .progress p { max-width: 62% }
   .bill:not(.upcoming) { grid-template-columns: 1fr 46%; gap: 8px 10px }
   .bill-total strong { font-size: 1.85rem }
@@ -343,7 +357,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
     gap: 12px 8px; padding: 19px var(--gutter); align-items: start;
   }
   tr + tr { border-top: 1px solid var(--line) }
-  tbody :is(td,th) { height: auto; padding: 0; border-top: 0; overflow-wrap: anywhere }
+  tbody :is(td,th,.number) { height: auto; padding: 0; border-top: 0; overflow-wrap: anywhere }
   tbody .index { grid-area: idx; font-weight: 520; font-size: .875rem; text-align: left; line-height: 1.5 }
   tbody .index::after { content: '.' }
   tbody .index { white-space: nowrap; overflow-wrap: normal }
@@ -351,9 +365,9 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .requested .mobile-label { display: inline; margin-right: 7px }
   .suggested { grid-area: product; font-weight: 430 }
   .mobile-label { display: block; font-size: .775rem; color: var(--muted); font-weight: 440; margin-bottom: 3px }
-  .quantity { grid-area: qty; text-align: left }
+  .quantity { grid-area: qty; justify-self: start; width: min(100%, 3.25em) }
   .receipt tbody tr { grid-template-areas: 'idx name name name' '. product product qty'; align-items: baseline }
-  .receipt .quantity { text-align: right; padding-right: 0 }
+  .receipt .quantity { justify-self: end; padding-right: 0 }
   .receipt .quantity .mobile-label { display: none }
   .price { grid-area: unit; text-align: right }
   .subtotal { grid-area: total }
@@ -362,6 +376,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .omitted { grid-column: 3/-1; grid-row: 3; align-self: end; padding-right: 0 }
   .eta { grid-area: eta; display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap }
   .eta .mobile-label { margin-bottom: 0; text-align: left }
+  .eta span:last-child { margin-left: auto }
   .totals { padding: 16px var(--gutter); gap: 8px 16px }
   .totals strong { font-size: 1.22rem }
   .table-frame { margin-inline: calc(-1*var(--gutter)) }
@@ -378,7 +393,6 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   h1 { font-size: clamp(1.35rem,5.6vw,1.66rem) }
   .picker-button { gap: 6px; min-height: 40px; font-size: .835rem; padding: 8px 10px }
   .picker-button svg:last-child { margin-left: 0 }
-  @supports not (position-area: bottom) { .picker-list { top: 125px } }
   .summary { gap: 12px }
   .progress { padding: var(--panel-pad) }
   .steps { font-size: .78rem; width: 100%; margin-top: 0; margin-bottom: 20px }
@@ -392,7 +406,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .bill-head { justify-content: space-between; gap: 6px }
   .bill-total { margin: 12px 0 16px }
   .bill .note { margin-top: 10px; font-size: .79rem }
-  .bill .error { margin-top: 10px }
+  .bill .error, .bill .footnote { margin-top: 10px }
   .primary { width: 100% }
   .dialog-head h2 { font-size: 1.25rem }
   .toolbar { gap: 14px; margin-bottom: 12px }
@@ -403,8 +417,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
 @media (max-width: 510px) {
   .steps { font-size: .75rem; line-height: 1.22 }
   .steps li { gap: 4px }
-  .steps li + li::before { width: 12px; margin-inline: 2px }
-  .steps li + li::before { margin: 0 4px; min-width: 12px }
+  .steps li + li::before { width: 12px; margin: 0 4px; min-width: 12px }
   .progress h2 { font-size: 1.24rem; max-width: 100% }
   .diagram { width: 40%; top: 56%; right: 0 }
   .diagram svg { display: none }
@@ -430,7 +443,8 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .steps { font-size: .7rem; width: 100% }
   .steps li + li::before { width: 8px; min-width: 6px; margin: 0 4px }
   .number { font-size: .85rem }
-  .number .mobile-label { font-size: .72rem }
+  .number .mobile-label, .eta .mobile-label { font-size: .72rem }
+  .eta { column-gap: 6px }
   .totals { font-size: .875rem }
   .totals strong { font-size: 1.06rem }
 }
@@ -439,8 +453,11 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
 }
 
 /* При увеличенном системном шрифте доступную ширину считаем в rem. */
-@container (max-width: 38rem) {
+@container page (max-width: 38rem) {
   .context, .org { display: none }
+  .mobile-payer { display: block }
+}
+@container (max-width: 38rem) {
   .picker-action { display: none }
   .filters { max-width: 100% }
   .bill:not(.upcoming) { display: flex; gap: 0; align-items: stretch }
@@ -456,6 +473,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
   .steps li { gap: 8px }
   .steps li + li::before { display: none }
   .progress :is(h2,p) { max-width: 100%; overflow-wrap: anywhere }
+  .dialog-head h2 { font-size: 1rem; hyphens: auto }
   .bill-total strong { font-size: 1.48rem; overflow-wrap: anywhere }
   .bill h2, .dialog-head h2, .upcoming, .company { overflow-wrap: anywhere }
   dl div { grid-template-columns: 1fr }
@@ -471,6 +489,7 @@ footer a { color: var(--accent); min-height: 36px; font-weight: 500; gap: 5px }
     grid-template-areas: 'idx name' 'product product' 'qty qty' 'unit unit' 'total total' 'eta eta';
   }
   .number, .eta { display: flex; justify-content: space-between; text-align: right; gap: 6px; flex-wrap: wrap }
+  .quantity { width: 100% }
   .receipt tbody tr { grid-template-areas: 'idx name' 'product product' 'qty qty' }
   .receipt .quantity .mobile-label { display: block }
   .omitted { grid-column: 1 / -1; grid-row: 4; text-align: left }

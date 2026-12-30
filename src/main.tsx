@@ -36,12 +36,13 @@ function App() {
         </div>
         <div className="summary">
           <Progress data={data} onInspect={inspect} />
-          <Invoice data={data} />
+          <Invoice key={example} data={data} />
         </div>
         <p role="status" className="sr-only">
-          {examples[example].label}. Подобрано {data.matched.length} из {data.items.length}.
+          {examples[example].label}. Подобрано {data.matched.length} из {data.items.length}.{' '}
           {filter === 'all' ? 'Показаны все позиции' : filter === 'matched'
-            ? 'Только подобранные товары' : 'Только позиции без предложения'}
+            ? 'Только подобранные товары' : filter === 'pending'
+            ? 'Только позиции в подборе' : 'Только позиции без предложения'}
         </p>
         <Items data={data} filter={filter} onFilter={setFilter} />
       </main>
