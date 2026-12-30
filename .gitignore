@@ -1,0 +1,40 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+secrets/
+.auth/
+playwright/.auth/
+AGENTS.md
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.next/
+.vite/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm
+
+# Local test and editor output
+coverage/
+playwright-report/
+test-results/
+.pytest_cache/
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

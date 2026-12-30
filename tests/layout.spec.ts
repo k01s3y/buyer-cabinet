@@ -1,0 +1,89 @@
+import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+test('Адаптация таблицы, сводки и переключателя', async ({ page }, testInfo) => {
+  const widths = testInfo.project.name === 'phone'
+    ? [320, 360, 390, 430, 510, 560, 680, 720]
+    : [768, 799, 800, 900, 960, 961, 1024, 1100, 1152, 1241, 1280, 1440, 1920]
+  await page.goto('/')
+  await page.getByText('Состав заявки').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  const issues = []
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    const errors = await page.evaluate(() => {
+      const collisions: string[] = []
+      const checkWidth = ['html', '.progress', '.bill', 'tr', 'td', 'th', '.steps', 'button', '.filters']
+      document.querySelectorAll<HTMLElement>(checkWidth.join(',')).forEach(node => {
+        if (node.clientWidth && node.scrollWidth > node.clientWidth + 2 && !node.closest('thead')) {
+          collisions.push(node.className || node.tagName)
+        }
+      })
+      return collisions
+    })
+    if (errors.length) issues.push({width, errors})
+    if (process.env.CAPTURE) {
+      await page.screenshot({path: testInfo.outputPath(width + '.png'), fullPage:true})
+    }
+    await page.locator('.picker-button').click()
+    const menu = page.locator('.picker-list')
+    await expect(menu).toBeVisible()
+    const box = await menu.boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1)
+    await page.keyboard.press('Escape')
+  }
+  expect(issues).toEqual([])
+})
+
+test('Нет автоматических нарушений WCAG A и AA на основной странице', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Состав заявки').waitFor()
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  const issues = results.violations.map(({ id, nodes }) => ({
+    id, examples: nodes.slice(0, 3).map(n => [n.target, n.failureSummary]),
+  }))
+  expect(issues).toEqual([])
+})
+
+test('Увеличение текста до 200% и длинное название без потери действий', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const title = page.locator('tbody .requested').first()
+  await title.waitFor()
+  await title.evaluate(el => el.append(' · ' + 'ДлинноеНаименование'.repeat(8)))
+  await page.addStyleTag({ content: ':root { font-size: 200% }' })
+  const widths = testInfo.project.name === 'phone' ? [320, 390] : [800, 1024, 1440]
+  const issues = []
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    const errors = await page.evaluate(() => Array.from(
+      document.querySelectorAll<HTMLElement>('html, header, .progress, .steps, .payment, .bill, tr, td, .requested, button, .filters')
+    ).filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 2 && !node.closest('thead'))
+      .map(node => node.className || node.tagName))
+    if (errors.length) issues.push({width, errors: [...new Set(errors)]})
+    if (process.env.CAPTURE) await page.screenshot({path: testInfo.outputPath(width + '-zoom.png')})
+    await page.getByRole('button', { name: /Демо/ }).click()
+    await expect(page.locator('.picker-list')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.primary')).toBeVisible()
+  }
+  expect(issues).toEqual([])
+})
+
+test('Окна демо и реквизитов помещаются на экране', async ({ page }, testInfo) => {
+  await page.goto('/')
+  for (const [label, selector] of [[/Демо/, '.picker-list'], [/Реквизиты/, 'dialog']] as const) {
+    await page.getByRole('button', { name: label }).click()
+    const popup = page.locator(selector)
+    await expect(popup).toBeVisible()
+    const box = await popup.boundingBox()
+    expect(box!.y).toBeGreaterThanOrEqual(0)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+    if (process.env.CAPTURE) await page.screenshot({path: testInfo.outputPath(selector + '.png')})
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(results.violations.map(v => v.id)).toEqual([])
+    await page.keyboard.press('Escape')
+  }
+})
