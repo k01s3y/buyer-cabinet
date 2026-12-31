@@ -64,6 +64,9 @@ test('Ссылка на недостающий товар, фильтры и в�
   await expect(page.locator('.bill')).toContainText('131 786 ₽')
   await page.getByRole('button', { name: /Все 10/ }).click()
   await expect(page.locator('tbody tr')).toHaveCount(10)
+  await page.getByRole('link', { name: 'Наверх' }).click()
+  await expect(page.locator('#page-title')).toBeFocused()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
 
 test('Смена этапа сбрасывает фильтр, наличие счёта отделено от его оплаты', async ({ page }, testInfo) => {
@@ -73,6 +76,7 @@ test('Смена этапа сбрасывает фильтр, наличие с
     await expect(page.locator('tbody tr')).toHaveCount(10)
     await expect(page.locator('.steps [aria-current]')).toHaveCount(1)
     if (key === 'received' || key === 'picking') {
+      await expect(page.locator('.bill')).toContainText('на часть товаров ещё во время подбора')
       await expect(page.locator('.primary')).toHaveCount(0)
       await expect(page.locator('.payment')).toHaveCount(0)
       await expect(page.locator('.no-match')).toHaveCount(key === 'received' ? 10 : 6)
@@ -145,9 +149,9 @@ test('Недоступный и неверный PDF, загрузка, повт
   await page.locator('.primary').click()
   await expect(page.locator('.primary')).toContainText('Загружаем')
   release()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('недоступен на сервере')
   await page.getByRole('button', {name: /Скачать ещё раз/}).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('неверный файл')
   const result = page.waitForEvent('download')
   await page.getByRole('button', {name: /Скачать ещё раз/}).click()
   expect(await (await result).failure()).toBeNull()

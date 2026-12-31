@@ -88,6 +88,35 @@ test('Увеличение текста до 200% и длинное назван
   expect(issues).toEqual([])
 })
 
+test('Увеличенные интервалы текста сохраняют целыми названия этапов и суммы', async ({ page }, info) => {
+  const spacing = '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-block-end:2em!important}'
+  await page.route('**/assets/*.css', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: await response.text() + '\n' + spacing })
+  })
+  await page.goto('/')
+  await page.locator('.steps').waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.locator('.progress p')).not.toHaveCSS('word-spacing', 'normal')
+  const widths = info.project.name === 'phone' ? [320, 560, 568, 640] : [799, 820, 844]
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    const errors = await page.evaluate(() => {
+      const failures: string[] = []
+      const steps = document.querySelector<HTMLElement>('.steps')!
+      if (steps.scrollWidth > steps.clientWidth + 1) failures.push('Этапы выходят за границу')
+      const range = document.createRange()
+      for (const element of document.querySelectorAll('.steps li > span:last-child, .subtotal')) {
+        const value = element.matches('.subtotal') ? element.lastChild! : element.firstChild!
+        range.selectNodeContents(value)
+        if (range.getClientRects().length > 1) failures.push(value.textContent!)
+      }
+      return failures
+    })
+    expect(errors, 'Ширина ' + width).toEqual([])
+  }
+})
+
 test('Окна демо и реквизитов помещаются на экране', async ({ page }, testInfo) => {
   await page.goto('/')
   for (const [label, selector] of [[/Демо/, '.picker-dialog'], [/Реквизиты/, '.payer-dialog']] as const) {
@@ -102,5 +131,6 @@ test('Окна демо и реквизитов помещаются на экр
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(results.violations.map(v => v.id)).toEqual([])
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: label })).toBeFocused()
   }
 })

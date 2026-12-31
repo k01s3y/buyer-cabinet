@@ -12,7 +12,10 @@ export function Header() {
           <span className="brand"><img src="/mark.svg" alt="" width="34" height="34" />Поток</span>
           <span className="context">Кабинет покупателя</span>
         </div>
-        <button className="payer" aria-haspopup="dialog" onClick={() => payerDialog.current?.showModal()}>
+        <button className="payer" aria-haspopup="dialog" onClick={e => {
+          e.currentTarget.focus({ preventScroll: true })
+          payerDialog.current?.showModal()
+        }}>
           <Building2 size={19} />
           <span className="org">{payer.name}</span>
           <span className="details-label">Реквизиты</span>

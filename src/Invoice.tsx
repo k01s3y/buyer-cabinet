@@ -7,6 +7,7 @@ declare const __INVOICE_META__: { bytes: number; sha256: string }
 const sizeKB = Math.ceil(__INVOICE_META__.bytes / 1024)
 
 class InvalidInvoice extends Error {}
+class InvoiceUnavailable extends Error {}
 
 // У заявки один неизменяемый PDF. Сохраняем одну ссылку до выгрузки страницы,
 // чтобы браузер мог закончить скачивание после долгого подтверждения.
@@ -15,7 +16,7 @@ let invoiceUrl: string | undefined
 async function savePdf(signal: AbortSignal) {
   const { filename, number } = order.invoice
   const response = await fetch('/' + filename, { signal })
-  if (!response.ok) throw new Error('Счёт недоступен')
+  if (!response.ok) throw new InvoiceUnavailable()
   const file = await response.blob()
   if (file.size !== __INVOICE_META__.bytes) throw new InvalidInvoice()
   const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
@@ -32,7 +33,7 @@ async function savePdf(signal: AbortSignal) {
 }
 
 function DownloadButton() {
-  const [state, setState] = useState<'idle' | 'loading' | 'done' | 'timeout' | 'invalid' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'loading' | 'done' | 'timeout' | 'invalid' | 'unavailable' | 'failed'>('idle')
   const inFlight = useRef<AbortController | null>(null)
   const nextAllowed = useRef(0)
   useEffect(() => () => {
@@ -43,6 +44,7 @@ function DownloadButton() {
   const busy = state === 'loading'
   const error = state === 'timeout' ? 'Счёт не загрузился за 15 секунд. Попробуйте ещё раз.'
     : state === 'invalid' ? 'Получен неверный файл счёта. Попробуйте скачать его ещё раз.'
+    : state === 'unavailable' ? 'Счёт временно недоступен на сервере. Попробуйте позже.'
     : state === 'failed' ? 'Не удалось загрузить PDF. Проверьте соединение и попробуйте ещё раз.'
     : ''
 
@@ -65,7 +67,10 @@ function DownloadButton() {
     } catch (reason) {
       // Смена этапа снимает запрос без сообщения об ошибке.
       if (inFlight.current !== request) return
-      setState(request.signal.aborted ? 'timeout' : reason instanceof InvalidInvoice ? 'invalid' : 'failed')
+      if (request.signal.aborted) setState('timeout')
+      else if (reason instanceof InvalidInvoice) setState('invalid')
+      else if (reason instanceof InvoiceUnavailable) setState('unavailable')
+      else setState('failed')
     } finally {
       window.clearTimeout(timer)
       if (inFlight.current === request) inFlight.current = null
@@ -90,7 +95,7 @@ export function Invoice({ data }: { data: Snapshot }) {
     return <section className="bill upcoming" aria-label="Счёт">
       <FileClock size={30} />
       <h2>Счёт ещё не выставлен</h2>
-      <p>Когда подготовим предложение, здесь появится счёт в PDF.</p>
+      <p>Мы можем выставить счёт на часть товаров ещё во время подбора. Скачать PDF можно будет здесь.</p>
       {n > 0 && <p className="estimate">За {n} {positions(n)} <strong>{money(data.total)}</strong></p>}
     </section>
   }
